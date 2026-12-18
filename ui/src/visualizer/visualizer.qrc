@@ -2,5 +2,7 @@
     <qresource prefix="/">
         <file>visualizer.qml</file>
         <file alias="MovingHead.qml">movingHead.qml</file>
+        <file>beam.vert</file>
+        <file>beam.frag</file>
     </qresource>
 </RCC>

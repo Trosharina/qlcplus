@@ -7,16 +7,9 @@ import Qt3D.Extras
 Rectangle {
     color: "black"
 
-    property int fixtureCount: 0
+    property var fixtures: []
     property bool active: false
     property url meshDirectory
-
-    property real time: 0
-
-    FrameAnimation {
-        running: active
-        onTriggered: time += frameTime
-    }
 
     property vector3d cameraTarget: Qt.vector3d(0,1,0)
     property real cameraDistance: 10
@@ -38,9 +31,36 @@ Rectangle {
         Entity{
             components: [
                 RenderSettings{
-                    activeFrameGraph: ForwardRenderer{
-                        camera: camera
-                        clearColor: "#0a0c10"
+                                        // Redosled crtanja: prvo čvrsti objekti, pa snopovi preko njih
+                    activeFrameGraph: RenderSurfaceSelector
+                    {
+                        Viewport
+                        {
+                            normalizedRect: Qt.rect(0, 0, 1, 1)
+
+                            CameraSelector
+                            {
+                                camera: camera
+
+                                // 1. prolaz: obriši ekran i nacrtaj pod, truss, fiksture
+                                ClearBuffers
+                                {
+                                    buffers: ClearBuffers.ColorDepthBuffer
+                                    clearColor: "#0a0c10"
+
+                                    TechniqueFilter
+                                    {
+                                        matchAll: FilterKey { name: "renderingStyle"; value: "forward" }
+                                    }
+                                }
+
+                                // 2. prolaz: snopovi
+                                TechniqueFilter
+                                {
+                                    matchAll: FilterKey { name: "renderingStyle"; value: "beam" }
+                                }
+                            }
+                        }
                     }
                 }
             ]
@@ -80,9 +100,10 @@ Rectangle {
                 ]
             }
 
+                        // Po jedan truss od 8 m za svaki red fikstura, na 1,5 m razmaka
             NodeInstantiator
             {
-                model: 4
+                model: Math.max(1, Math.ceil(fixtures.length / 8)) * 4
                 delegate: Entity
                 {
                     components: [
@@ -90,22 +111,22 @@ Rectangle {
                         PhongMaterial { ambient: "#202226"; diffuse: "#8a8f98"; shininess: 60 },
                         Transform
                         {
-                            translation: Qt.vector3d(-3 + index * 2, 3.5, 0)
+                            translation: Qt.vector3d(-3 + (index % 4) * 2, 3.5, -Math.floor(index / 4) * 1.5)
                             rotationY: 90
                         }
                     ]
                 }
             }
 
+            // Fiksture iz projekta
             NodeInstantiator
             {
-                model: 4
+                model: fixtures
                 delegate: MovingHead
                 {
-                    source: meshDirectory + "fixtures/moving_head.dae"
-                    position: Qt.vector3d(-3 + index * 2, 3.2, 0)
-                    pan: 50 * Math.sin(time * 0.9 + index * 0.8)
-                    tilt: 35 * Math.sin(time * 1.3 + index * 0.8)
+                    source: modelData.mesh === "" ? "" : meshDirectory + modelData.mesh
+                    position: Qt.vector3d(modelData.x, modelData.y, modelData.z)
+                    hasBeam: modelData.hasBeam
                 }
             }
         }
@@ -161,6 +182,6 @@ Rectangle {
         y: 8
         color: "white"
         font.pixelSize: 16
-        text: "Fixture Count: " + fixtureCount
+        text: "Fixture Count: " + fixture.length
     }
 }

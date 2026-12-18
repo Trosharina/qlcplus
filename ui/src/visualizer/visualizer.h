@@ -5,6 +5,7 @@
 
 class QQuickView;
 class Doc;
+class QTimer;
 
 class Visualizer final : public QWidget {
     Q_OBJECT
@@ -14,10 +15,11 @@ protected:
     void showEvent(QShowEvent* event) override;
     void hideEvent(QHideEvent* event) override;
 private slots:
-    void slotUpdateFixturesCount();
+    void slotUpdateFixtures();
 private:
     Doc* m_doc;
     QQuickView* m_view;
+    QTimer* m_updateTimer;
 
     void setSceneActive(bool active);
 };
