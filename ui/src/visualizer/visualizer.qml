@@ -9,6 +9,15 @@ Rectangle {
 
     property int fixtureCount: 0
     property bool active: false
+    property url meshDirectory
+
+    property real time: 0
+
+    FrameAnimation {
+        running: active
+        onTriggered: time += frameTime
+    }
+
     property vector3d cameraTarget: Qt.vector3d(0,1,0)
     property real cameraDistance: 10
     property real cameraAzimuth: 0
@@ -71,22 +80,33 @@ Rectangle {
                 ]
             }
 
-            Entity {
-                components: [
-                    CuboidMesh { xExtent: 1; yExtent: 1; zExtent: 1},
-                    PhongMaterial { diffuse: "#ffb020" },
-                    Transform {
-                        translation: Qt.vector3d(0, 0.5, 0)
-
-                        NumberAnimation on rotationY {
-                            running: active
-                            from: 0
-                            to: 360
-                            duration: 6000
-                            loops: Animation.Infinite
+            NodeInstantiator
+            {
+                model: 4
+                delegate: Entity
+                {
+                    components: [
+                        Mesh { source: meshDirectory + "stage/truss_square_2m.obj" },
+                        PhongMaterial { ambient: "#202226"; diffuse: "#8a8f98"; shininess: 60 },
+                        Transform
+                        {
+                            translation: Qt.vector3d(-3 + index * 2, 3.5, 0)
+                            rotationY: 90
                         }
-                    }
-                ]
+                    ]
+                }
+            }
+
+            NodeInstantiator
+            {
+                model: 4
+                delegate: MovingHead
+                {
+                    source: meshDirectory + "fixtures/moving_head.dae"
+                    position: Qt.vector3d(-3 + index * 2, 3.2, 0)
+                    pan: 50 * Math.sin(time * 0.9 + index * 0.8)
+                    tilt: 35 * Math.sin(time * 1.3 + index * 0.8)
+                }
             }
         }
     }

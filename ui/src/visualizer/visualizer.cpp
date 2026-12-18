@@ -3,9 +3,13 @@
 #include <QQuickItem>
 #include <QSGRendererInterface>
 #include <QSurfaceFormat>
+#include <QDir>
+#include <QUrl>
 
 #include "visualizer.h"
 #include "doc.h"
+#include "qlcconfig.h"
+#include "qlcfile.h"
 
 Visualizer::Visualizer(QWidget* parent, Doc* doc)
     : QWidget(parent)
@@ -26,6 +30,11 @@ Visualizer::Visualizer(QWidget* parent, Doc* doc)
         m_view->setResizeMode(QQuickView::SizeRootObjectToView);
 
         m_view->setFlag(Qt::WindowDoesNotAcceptFocus);
+
+        QDir meshDir = QLCFile::systemDirectory(MESHESDIR);
+        m_view->setInitialProperties({
+            {"meshDirectory", QUrl::fromLocalFile(meshDir.absolutePath() + '/')}
+        });
 
         m_view->setSource(QUrl("qrc:/visualizer.qml"));
 

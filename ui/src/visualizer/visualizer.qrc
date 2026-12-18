@@ -1,5 +1,6 @@
 <RCC>
     <qresource prefix="/">
         <file>visualizer.qml</file>
+        <file alias="MovingHead.qml">movingHead.qml</file>
     </qresource>
 </RCC>
