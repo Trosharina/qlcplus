@@ -55,6 +55,8 @@
 #include "qlcfile.h"
 #include "apputil.h"
 
+#include "visualizer.h"
+
 #if defined(WIN32) || defined(Q_OS_WIN)
 #   include "hotplugmonitor.h"
 #endif
@@ -297,6 +299,8 @@ void App::init()
     m_tab->addTab(w, QIcon(":/slidermatrix.png"), tr("Simple Desk"));
     w = new InputOutputManager(m_tab, m_doc);
     m_tab->addTab(w, QIcon(":/input_output.png"), tr("Inputs/Outputs"));
+    w = new Visualizer(m_tab, m_doc);
+    m_tab->addTab(w, QIcon(":/monitor.png"), tr("Visualizer"));
 
 #if QT_VERSION >= QT_VERSION_CHECK(5, 6, 0)
     /* Detach the tab's widget onto a new window on doubleClick */

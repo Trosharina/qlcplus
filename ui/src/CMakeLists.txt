@@ -144,6 +144,7 @@ add_library(${module_name}
     virtualconsole/vcxypadpreset.cpp virtualconsole/vcxypadpreset.h
     virtualconsole/vcxypadproperties.cpp virtualconsole/vcxypadproperties.h virtualconsole/vcxypadproperties.ui
     virtualconsole/virtualconsole.cpp virtualconsole/virtualconsole.h
+    visualizer/visualizer.cpp visualizer/visualizer.h
     ${QM_FILES}
 )
 
@@ -155,6 +156,7 @@ target_include_directories(${module_name} PUBLIC
     monitor
     showmanager
     virtualconsole
+    visualizer
 )
 
 target_link_libraries(${module_name} PUBLIC
