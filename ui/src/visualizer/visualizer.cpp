@@ -34,3 +34,20 @@ void Visualizer::slotUpdateFixturesCount(){
     if (root != nullptr)
         root->setProperty("fixtureCount", m_doc->fixturesCount());
 }
+
+void Visualizer::showEvent(QShowEvent* event){
+    setSceneActive(true);
+    QWidget::showEvent(event);
+}
+
+void Visualizer::hideEvent(QHideEvent* event){
+    setSceneActive(false);
+    QWidget::hideEvent(event);
+}
+
+void Visualizer::setSceneActive(bool active){
+    QQuickItem* root = m_view->rootObject();
+    if (root != nullptr){
+        root->setProperty("active", active);
+    }
+}

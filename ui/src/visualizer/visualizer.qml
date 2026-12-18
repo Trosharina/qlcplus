@@ -4,6 +4,7 @@ Rectangle {
     color: "#0a0c10"
 
     property int fixtureCount: 0
+    property bool active: false
 
     Rectangle {
         id: box
@@ -17,6 +18,7 @@ Rectangle {
             to: 360
             duration: 3000
             loops: Animation.Infinite
+            running: active
         }
     }
 
