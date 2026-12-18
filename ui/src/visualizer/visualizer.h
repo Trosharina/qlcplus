@@ -3,7 +3,7 @@
 
 #include <QWidget>
 
-class QLabel;
+class QQuickView;
 class Doc;
 
 class Visualizer final : public QWidget {
@@ -14,7 +14,7 @@ private slots:
     void slotUpdateFixturesCount();
 private:
     Doc* m_doc;
-    QLabel* m_label;
+    QQuickView* m_view;
 };
 
 #endif
