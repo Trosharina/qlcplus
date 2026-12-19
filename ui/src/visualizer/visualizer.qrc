@@ -4,5 +4,9 @@
         <file alias="MovingHead.qml">movingHead.qml</file>
         <file>beam.vert</file>
         <file>beam.frag</file>
+        <file>StageObject.qml</file>
+        <file>StageMaterial.qml</file>
+        <file>stage.vert</file>
+        <file>stage.frag</file>
     </qresource>
 </RCC>

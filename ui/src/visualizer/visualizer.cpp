@@ -24,6 +24,16 @@
 static const double STAGE_WIDTH = 10.0;
 static const double STAGE_DEPTH = 8.0;
 
+static QVector3D toProject(double x, double y, double z)
+{
+    return QVector3D((x + STAGE_WIDTH / 2) * 1000.0, (z + STAGE_DEPTH / 2) * 1000.0, y * 1000.0);
+}
+
+static QVector3D fromProject(QVector3D pos)
+{
+    return QVector3D(pos.x() / 1000.0 - STAGE_WIDTH / 2, pos.z() / 1000.0, pos.y() / 1000.0 - STAGE_DEPTH / 2);
+}
+
 static QString meshForType(QLCFixtureDef::FixtureType type)
 {
     switch (type)
@@ -49,6 +59,21 @@ static bool standsOnFloor(QLCFixtureDef::FixtureType type)
 {
     return type == QLCFixtureDef::Hazer || type == QLCFixtureDef::Smoke;
 }
+
+static quint32 addObject(MonitorProperties *props, QString resource, QVector3D position, double rotationY)
+{
+    // The first free ID: one more than the highest existing one
+    quint32 id = 0;
+    foreach (quint32 existing, props->genericItemsID())
+        id = qMax(id, existing + 1);
+
+    props->setItemResource(id, resource);
+    props->setItemPosition(id, position);
+    props->setItemRotation(id, QVector3D(0, rotationY, 0));
+    props->setItemScale(id, QVector3D(1, 1, 1));
+    return id;
+}
+
 
 Visualizer::Visualizer(QWidget* parent, Doc* doc)
     : QWidget(parent)
@@ -100,6 +125,12 @@ Visualizer::Visualizer(QWidget* parent, Doc* doc)
                     this, SLOT(slotFixtureMoved(int,double,double,double)));
             connect(m_view->rootObject(), SIGNAL(fixtureRotated(int,double,double,double)),
                     this, SLOT(slotFixtureRotated(int,double,double,double)));
+
+            connect(m_view->rootObject(), SIGNAL(objectAdded(QString,double,double)),
+                this, SLOT(slotObjectAdded(QString,double,double)));
+            connect(m_view->rootObject(), SIGNAL(objectChanged(int,double,double,double,double,double,double)),
+                    this, SLOT(slotObjectChanged(int,double,double,double,double,double,double)));
+            connect(m_view->rootObject(), SIGNAL(objectRemoved(int)), this, SLOT(slotObjectRemoved(int)));
 
             // Klik na scenu daje tastaturu ovom tabu, za WASD
             connect(m_view->rootObject(), SIGNAL(sceneClicked()), this, SLOT(setFocus()));
@@ -168,6 +199,30 @@ void Visualizer::slotUpdateFixtures()
     }
 
     root->setProperty("fixtures", list);
+
+    
+    // Ostali objekti na sceni: ljudi, trussevi, podesti, stalci...
+    QVariantList objects;
+
+    foreach (quint32 id, props->genericItemsID())
+    {
+        QVector3D pos = fromProject(props->itemPosition(id));
+        QVector3D rot = props->itemRotation(id);
+
+        QVariantMap item;
+        item["id"] = id;
+        item["resource"] = props->itemResource(id);
+        item["x"] = pos.x();
+        item["y"] = pos.y();
+        item["z"] = pos.z();
+        item["rx"] = rot.x();
+        item["ry"] = rot.y();
+        item["rz"] = rot.z();
+
+        objects.append(item);
+    }
+
+    root->setProperty("objects", objects);
     refreshAllValues();
 }
 void Visualizer::showEvent(QShowEvent* event){
@@ -368,7 +423,7 @@ void Visualizer::keyPressEvent(QKeyEvent *event)
 
     // Bez selektovane fiksture, ili uz Ctrl/Alt (prečice kao Ctrl+S),
     // taster nije naš: prosleđujemo ga dalje
-    if (root == nullptr || root->property("selectedIndex").toInt() < 0 ||
+    if (root == nullptr || root->property("hasSelection").toBool() == false ||
         event->modifiers() & (Qt::ControlModifier | Qt::AltModifier))
     {
         QWidget::keyPressEvent(event);
@@ -398,7 +453,10 @@ void Visualizer::keyPressEvent(QKeyEvent *event)
         case Qt::Key_Z: rz = angle; break;     // naginjanje levo-desno
         case Qt::Key_C: rz = -angle; break;
         case Qt::Key_Escape:
-            root->setProperty("selectedIndex", -1);
+            QMetaObject::invokeMethod(root, "clearSelection");
+            return;
+        case Qt::Key_Delete:
+            QMetaObject::invokeMethod(root, "deleteSelected");
             return;
         default:
             QWidget::keyPressEvent(event);
@@ -408,4 +466,61 @@ void Visualizer::keyPressEvent(QKeyEvent *event)
     QMetaObject::invokeMethod(root, "nudgeSelected",
                             Q_ARG(QVariant, dx), Q_ARG(QVariant, dy), Q_ARG(QVariant, dz),
                             Q_ARG(QVariant, rx), Q_ARG(QVariant, ry), Q_ARG(QVariant, rz));
+}
+
+void Visualizer::slotObjectAdded(QString resource, double y, double rotationY)
+{
+    MonitorProperties *props = m_doc->monitorProperties();
+
+    // New objects appear in the middle of the stage...
+    double z = 0;
+
+    // ...but a new truss goes 1.5 m in front of the frontmost one
+    if (resource == "visualizer/truss")
+    {
+        bool found = false;
+        double frontZ = 0;
+
+        foreach (quint32 id, props->genericItemsID())
+        {
+            if (props->itemResource(id) != resource)
+                continue;
+
+            double itemZ = fromProject(props->itemPosition(id)).z();
+            frontZ = found ? qMax(frontZ, itemZ) : itemZ;
+            found = true;
+        }
+
+        // The first truss: the helper trusses (one per row of 8 fixtures)
+        // become real trusses, so they can be moved like everything else
+        if (found == false)
+        {
+            int rows = qMax(1, (m_doc->fixturesCount() + 7) / 8);
+            for (int row = 0; row < rows; row++)
+                addObject(props, resource, toProject(0, y, -row * 1.5), 0);
+        }
+
+        z = frontZ + 1.5;
+    }
+
+    addObject(props, resource, toProject(0, y, z), rotationY);
+
+    m_doc->setModified();
+    m_updateTimer->start();
+}
+
+void Visualizer::slotObjectChanged(int objectId, double x, double y, double z,
+                                   double rx, double ry, double rz)
+{
+    MonitorProperties *props = m_doc->monitorProperties();
+    props->setItemPosition(objectId, toProject(x, y, z));
+    props->setItemRotation(objectId, QVector3D(rx, ry, rz));
+    m_doc->setModified();
+}
+
+void Visualizer::slotObjectRemoved(int objectId)
+{
+    m_doc->monitorProperties()->removeItem(objectId);
+    m_doc->setModified();
+    m_updateTimer->start();
 }

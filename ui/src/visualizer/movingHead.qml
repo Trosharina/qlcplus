@@ -26,6 +26,7 @@ Entity {
     property Transform tiltTransform: null
     
     property bool beamReady: false
+    readonly property matrix4x4 beamMatrix: beamTransform.worldMatrix
 
     // Boja snopa kakva stvarno izlazi: boja puta jačina
     readonly property color litColor: Qt.rgba(beamColor.r * intensity, beamColor.g * intensity,
@@ -90,7 +91,7 @@ Entity {
                 rings: 2
             },
             // Kupa ima centar na sredini, pa je spuštamo ispod sočiva
-            Transform { translation: Qt.vector3d(0, -fixture.beamLength / 2 - 0.3, 0) },
+            Transform { id: beamTransform; translation: Qt.vector3d(0, -fixture.beamLength / 2 - 0.3, 0) },
             Material
             {
                 parameters: [

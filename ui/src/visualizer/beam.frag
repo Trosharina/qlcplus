@@ -16,5 +16,5 @@ void main()
 
     float falloff = clamp(axisPosition / beamLength + 0.5, 0.0, 1.0);
 
-    fragColor = vec4(beamColor * edge * falloff * 0.45, 1.0);
+    fragColor = vec4(beamColor * edge * falloff * 0.6, 1.0);
 }

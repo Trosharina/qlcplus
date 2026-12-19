@@ -23,6 +23,11 @@ private slots:
     void slotUniverseWritten(quint32 universe, const QByteArray &data);
     void slotFixtureMoved(int fixtureId, double x, double y, double z);
     void slotFixtureRotated(int fixtureId, double x, double y, double z);
+
+    void slotObjectAdded(QString resource, double y, double rotationY);
+    void slotObjectChanged(int objectId, double x, double y, double z,
+                           double rx, double ry, double rz);
+    void slotObjectRemoved(int objectId);
 private:
     Doc* m_doc;
     QQuickView* m_view;
