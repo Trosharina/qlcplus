@@ -16,6 +16,18 @@ Rectangle {
     property real cameraAzimuth: 0
     property real cameraElevation: 17
 
+    function setFixtureValues(index, intensity, color, pan, tilt)
+    {
+        var item = fixtureItems.objectAt(index)
+        if (!item)
+            return
+
+        item.intensity = intensity
+        item.beamColor = color
+        item.pan = pan
+        item.tilt = tilt
+    }
+
     function resetCamera(){
         cameraTarget: Qt.vector3d(0,1,0)
         cameraDistance = 10
@@ -122,6 +134,7 @@ Rectangle {
             NodeInstantiator
             {
                 model: fixtures
+                id: fixtureItems
                 delegate: MovingHead
                 {
                     source: modelData.mesh === "" ? "" : meshDirectory + modelData.mesh

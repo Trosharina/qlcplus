@@ -13,11 +13,19 @@ Entity {
     property real pan: 0
     property real tilt: 0
     property color beamColor: "white"
+    property real intensity: 0
     property real beamLength: 3.4
     property real beamAngle: 14
 
     property Transform panTransform: null
     property Transform tiltTransform: null
+    
+    property bool beamReady: false
+
+    // Boja snopa kakva stvarno izlazi: boja puta jačina
+    readonly property color litColor: Qt.rgba(beamColor.r * intensity, beamColor.g * intensity,
+                                              beamColor.b * intensity, 1)
+    readonly property bool isLit: litColor.r + litColor.g + litColor.b > 0.01
 
     onPanChanged: if (panTransform) panTransform.rotationY = pan
     onTiltChanged: if (tiltTransform) tiltTransform.rotationX = tilt
@@ -46,7 +54,7 @@ Entity {
                 {
                     var head = loader.entity("head")
                     beam.parent = head ? head : fixture
-                    beam.enabled = true
+                    fixture.beamReady = true
                 }
             }
         },
@@ -57,7 +65,7 @@ Entity {
     Entity
     {
         id: beam
-        enabled: false   // uključuje se tek kad se model učita
+        enabled: fixture.beamReady && fixture.isLit   // uključuje se tek kad se model učita
 
         components: [
             ConeMesh
@@ -75,7 +83,7 @@ Entity {
             Material
             {
                 parameters: [
-                    Parameter { name: "beamColor"; value: fixture.beamColor },
+                    Parameter { name: "beamColor"; value: fixture.litColor },
                     Parameter { name: "beamLength"; value: fixture.beamLength }
                 ]
 

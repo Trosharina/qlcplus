@@ -2,9 +2,12 @@
 #define VISUALIZER_H
 
 #include <QWidget>
+#include <QByteArray>
+#include <QHash>
 
 class QQuickView;
 class Doc;
+class Fixture;
 class QTimer;
 
 class Visualizer final : public QWidget {
@@ -16,12 +19,18 @@ protected:
     void hideEvent(QHideEvent* event) override;
 private slots:
     void slotUpdateFixtures();
+    void slotUniverseWritten(quint32 universe, const QByteArray &data);
 private:
     Doc* m_doc;
     QQuickView* m_view;
     QTimer* m_updateTimer;
+    QHash<quint32, int> m_fixtureIndex;
+    QHash<quint32, QByteArray> m_universeData;
+    QHash<quint32, QByteArray> m_lastValues;
 
     void setSceneActive(bool active);
+    void updateFixtureValues(Fixture *fixture, bool force);
+    void refreshAllValues();
 };
 
 #endif
