@@ -7,6 +7,7 @@
 #include <QUrl>
 #include <QVariantMap>
 #include <QTimer>
+#include <QKeyEvent>
 
 #include "visualizer.h"
 #include "doc.h"
@@ -18,6 +19,10 @@
 #include "qlcfixturemode.h"
 #include "qlcphysical.h"
 #include "qlcchannel.h"
+#include "monitorproperties.h"
+
+static const double STAGE_WIDTH = 10.0;
+static const double STAGE_DEPTH = 8.0;
 
 static QString meshForType(QLCFixtureDef::FixtureType type)
 {
@@ -89,6 +94,18 @@ Visualizer::Visualizer(QWidget* parent, Doc* doc)
         connect(m_doc, SIGNAL(fixtureChanged(quint32)), m_updateTimer, SLOT(start()));
         connect(m_doc, SIGNAL(cleared()), m_updateTimer, SLOT(start()));
 
+        if (m_view->rootObject() != nullptr)
+        {
+            connect(m_view->rootObject(), SIGNAL(fixtureMoved(int,double,double,double)),
+                    this, SLOT(slotFixtureMoved(int,double,double,double)));
+            connect(m_view->rootObject(), SIGNAL(fixtureRotated(int,double,double,double)),
+                    this, SLOT(slotFixtureRotated(int,double,double,double)));
+
+            // Klik na scenu daje tastaturu ovom tabu, za WASD
+            connect(m_view->rootObject(), SIGNAL(sceneClicked()), this, SLOT(setFocus()));
+        }
+        setFocusPolicy(Qt::ClickFocus);
+
         connect(m_doc->inputOutputMap(), SIGNAL(universeWritten(quint32,QByteArray)), this, SLOT(slotUniverseWritten(quint32,QByteArray)));
         slotUpdateFixtures();
 }
@@ -105,20 +122,45 @@ void Visualizer::slotUpdateFixtures()
     int index = 0;
     m_fixtureIndex.clear();
 
+    MonitorProperties *props = m_doc->monitorProperties();
+
     foreach (Fixture *fixture, m_doc->fixtures())
     {
         QLCFixtureDef::FixtureType type = fixture->type();
-        int row = index / 8;
-        int column = index % 8;
+
+        // Podrazumevani položaj: po 8 u red, na 1 m razmaka, red iza reda
+        double x = -3.5 + (index % 8);
+        double y = standsOnFloor(type) ? 0.0 : 3.2;
+        double z = -(index / 8) * 1.5;
+
+        QVector3D rotation;
+        
+        // Ako je položaj sačuvan u projektu, on ima prednost
+        if (props->containsFixture(fixture->id()))
+        {
+            QVector3D pos = props->fixturePosition(fixture->id(), 0, 0);
+            x = pos.x() / 1000.0 - STAGE_WIDTH / 2;
+            z = pos.y() / 1000.0 - STAGE_DEPTH / 2;
+
+            // 2D Monitor ne zna za visinu, pa tad ostavljamo podrazumevanu
+            if (pos.z() != 0)
+                y = pos.z() / 1000.0;
+
+            rotation = props->fixtureRotation(fixture->id(), 0, 0);
+        }
 
         QVariantMap item;
         item["id"] = fixture->id();
         item["name"] = fixture->name();
         item["mesh"] = meshForType(type);
         item["hasBeam"] = hasBeam(type);
-        item["x"] = -3.5 + column;
-        item["y"] = standsOnFloor(type) ? 0.0 : 3.2;
-        item["z"] = -row * 1.5;
+        item["x"] = x;
+        item["y"] = y;
+        item["z"] = z;
+
+        item["rx"] = rotation.x();
+        item["ry"] = rotation.y();
+        item["rz"] = rotation.z();
 
         list.append(item);
         m_fixtureIndex[fixture->id()] = index;
@@ -299,4 +341,71 @@ void Visualizer::updateFixtureValues(Fixture *fixture, bool force)
                               Q_ARG(QVariant, color),
                               Q_ARG(QVariant, panDegrees),
                               Q_ARG(QVariant, tiltDegrees));
+}
+
+void Visualizer::slotFixtureMoved(int fixtureId, double x, double y, double z)
+{
+    // Iz metara scene u milimetre projekta (vidi STAGE_WIDTH)
+    QVector3D pos((x + STAGE_WIDTH / 2) * 1000.0,
+                  (z + STAGE_DEPTH / 2) * 1000.0,
+                  y * 1000.0);
+
+    m_doc->monitorProperties()->setFixturePosition(fixtureId, 0, 0, pos);
+
+    // Projekat je izmenjen: QLC+ će pitati da ga sačuvaš
+    m_doc->setModified();
+}
+
+void Visualizer::slotFixtureRotated(int fixtureId, double x, double y, double z)
+{
+    m_doc->monitorProperties()->setFixtureRotation(fixtureId, 0, 0, QVector3D(x, y, z));
+    m_doc->setModified();
+}
+
+void Visualizer::keyPressEvent(QKeyEvent *event)
+{
+    QQuickItem *root = m_view->rootObject();
+
+    // Bez selektovane fiksture, ili uz Ctrl/Alt (prečice kao Ctrl+S),
+    // taster nije naš: prosleđujemo ga dalje
+    if (root == nullptr || root->property("selectedIndex").toInt() < 0 ||
+        event->modifiers() & (Qt::ControlModifier | Qt::AltModifier))
+    {
+        QWidget::keyPressEvent(event);
+        return;
+    }
+
+    // Shift: fini koraci
+    bool fine = event->modifiers() & Qt::ShiftModifier;
+    double step = fine ? 0.01 : 0.1;   // metri
+    double angle = fine ? 1 : 15;      // stepeni
+
+    double dx = 0, dy = 0, dz = 0;
+    double rx = 0, ry = 0, rz = 0;
+
+    switch (event->key())
+    {
+        case Qt::Key_W: dz = -step; break;     // ka zadnjem delu bine
+        case Qt::Key_S: dz = step; break;      // ka publici
+        case Qt::Key_A: dx = -step; break;     // levo
+        case Qt::Key_D: dx = step; break;      // desno
+        case Qt::Key_R: dy = step; break;      // gore
+        case Qt::Key_F: dy = -step; break;     // dole
+        case Qt::Key_Q: ry = angle; break;     // oko vertikalne ose
+        case Qt::Key_E: ry = -angle; break;
+        case Qt::Key_T: rx = angle; break;     // naginjanje napred-nazad
+        case Qt::Key_G: rx = -angle; break;
+        case Qt::Key_Z: rz = angle; break;     // naginjanje levo-desno
+        case Qt::Key_C: rz = -angle; break;
+        case Qt::Key_Escape:
+            root->setProperty("selectedIndex", -1);
+            return;
+        default:
+            QWidget::keyPressEvent(event);
+            return;
+    }
+
+    QMetaObject::invokeMethod(root, "nudgeSelected",
+                            Q_ARG(QVariant, dx), Q_ARG(QVariant, dy), Q_ARG(QVariant, dz),
+                            Q_ARG(QVariant, rx), Q_ARG(QVariant, ry), Q_ARG(QVariant, rz));
 }

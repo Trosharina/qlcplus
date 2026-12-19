@@ -6,9 +6,14 @@ import Qt3D.Extras
 Entity {
     id: fixture
 
+    property int fixtureId: -1
+    property bool selected: false
+
     property string source
     property bool hasBeam: true
+
     property vector3d position
+    property vector3d rotation
 
     property real pan: 0
     property real tilt: 0
@@ -58,7 +63,13 @@ Entity {
                 }
             }
         },
-        Transform { translation: fixture.position }
+        Transform
+        {
+            translation: fixture.position
+            rotationX: fixture.rotation.x
+            rotationY: fixture.rotation.y
+            rotationZ: fixture.rotation.z
+        }
     ]
     
     // Snop: kupa koja se širi od sočiva ka podu
@@ -135,6 +146,16 @@ Entity {
         components: [
             CuboidMesh { xExtent: 0.8; yExtent: 0.12; zExtent: 0.15 },
             PhongMaterial { diffuse: "#50545c" }
+        ]
+    }
+    Entity
+    {
+        enabled: fixture.selected
+
+        components: [
+            CuboidMesh { xExtent: 0.6; yExtent: 0.7; zExtent: 0.6 },
+            PhongAlphaMaterial { ambient: "#ffcc00"; diffuse: "#ffcc00"; alpha: 0.3 },
+            Transform { translation: Qt.vector3d(0, -0.2, 0) }
         ]
     }
 }

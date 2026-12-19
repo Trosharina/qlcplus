@@ -17,9 +17,12 @@ public:
 protected:
     void showEvent(QShowEvent* event) override;
     void hideEvent(QHideEvent* event) override;
+    void keyPressEvent(QKeyEvent* event) override;
 private slots:
     void slotUpdateFixtures();
     void slotUniverseWritten(quint32 universe, const QByteArray &data);
+    void slotFixtureMoved(int fixtureId, double x, double y, double z);
+    void slotFixtureRotated(int fixtureId, double x, double y, double z);
 private:
     Doc* m_doc;
     QQuickView* m_view;
